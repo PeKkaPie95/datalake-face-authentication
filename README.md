@@ -1,12 +1,12 @@
-# Datalake Face Auth: Offline Facial Recognition & Liveness Detection
+# Datalake Face Auth - Offline Facial Recognition and Liveness Detection
 
 An offline-first facial recognition and liveness detection authentication system for React Native. This project is built specifically to address authentication and attendance tracking for field personnel operating in zero-network environments.
 
 ---
 
-## 📸 Overview & Architecture
+## 1. System Architecture
 
-The system operates 100% on-device using highly optimized, quantized TensorFlow Lite models to verify user identities and prevent spoofing attacks.
+The application runs entirely on-device to perform face detection, anti-spoofing verification, and identity matching without calling external cloud APIs.
 
 ```
        [Camera Frame Input]
@@ -18,13 +18,13 @@ The system operates 100% on-device using highly optimized, quantized TensorFlow 
                  │ Face Crop
                  ▼
      ┌───────────────────────┐
-     │  Liveness Detection   │  (Quantized MobileNetV2 - ~3.5 MB)
+     │  Liveness Detection   │  (Quantized MobileNetV2 - 3.5 MB)
      │  (Anti-Spoofing Check)│  - Prints, Screen Replays, 3D Masks
      └───────────┬───────────┘
                  │ Real Face Confirmed
                  ▼
      ┌───────────────────────┐
-     │   Face Recognition    │  (Quantized MobileFaceNet - ~5.3 MB)
+     │   Face Recognition    │  (Quantized MobileFaceNet - 5.3 MB)
      │  (Identity Matching)  │  - Cosine similarity matching (512-d)
      └───────────┬───────────┘
                  │ Verification Status
@@ -39,127 +39,127 @@ The system operates 100% on-device using highly optimized, quantized TensorFlow 
      └───────────────────────┘
 ```
 
----
-
-## ✨ Features
-
-- **100% Offline Authentication:** Complete verification runs on-device without cloud network latency or costs.
-- **Deep Learning Anti-Spoofing:** Built-in liveness classifier detects print attacks, digital screen replays, and 3D mask spoofs.
-- **Lightweight Deep Models:** High-accuracy models distilled and quantized to INT8 format (under 9 MB total memory footprint).
-- **Sub-200ms Latency:** High-performance native C++ execution loop optimized for mobile devices.
-- **Offline-First Database:** Transactions are saved locally in SQLite and synchronized automatically once network connection is restored.
-- **React Native New Architecture:** Patched C++ and Kotlin native bindings to support React Native 0.85 Fabric and Bridgeless runtime.
+The system components are divided into three core layers:
+1. **Native C++/Kotlin Layer:** Loads the TensorFlow Lite models, processes image tensors, and runs the inference loops.
+2. **React Native Bridge Layer:** Exposes the native inference functions to the JavaScript runtime using custom native modules.
+3. **Application Layer:** Manages user enrollment, local SQLite storage, camera permissions, network status monitoring, and backend synchronization.
 
 ---
 
-## ⚙️ Model Pipeline & Training Specs
+## 2. Codebase Structure
 
-The machine learning models are trained via a multi-stage pipeline:
+### React Native Application Code (JavaScript/TypeScript)
+- `src/App.tsx`: Bootstraps the application, configures the Redux store, and initializes navigation.
+- `src/native/ModelLoader.ts`: Interacts with the native side to load model files into memory at startup.
+- `src/native/FaceRecognitionBridge.ts`: Calls the native module for facial embedding extraction.
+- `src/native/LivenessDetectionBridge.ts`: Calls the native module to run anti-spoofing checks.
+- `src/screens/EnrollmentScreen.tsx`: Interface to capture, extract, and register a user's face embedding.
+- `src/screens/AuthenticationScreen.tsx`: Interface to check liveness and match against enrolled users.
+- `src/screens/LivenessCheckScreen.tsx`: Camera frame processor wrapper verifying user authenticity.
+- `src/screens/SyncStatusScreen.tsx`: Offline queue manager showing pending records and sync status.
+- `src/storage/database.ts`: Handles SQLite database initialization and configuration.
+- `src/storage/AttendanceStore.ts`: Manages writing and retrieving local attendance records.
+- `src/storage/FaceEmbeddingStore.ts`: Manages storing and querying enrolled face embeddings.
+- `src/store/`: Redux slices managing authentication state, network state, and sync status.
 
-### 1. Face Recognition Teacher Model (IR-50 + ArcFace)
-- **Architecture:** IResNet-50 with Squeeze-Excitation blocks.
-- **Loss Function:** ArcFace ($margin=0.5$, $scale=64$) for maximum inter-class margin.
-- **Dataset:** CASIA-WebFace (490k images, 10,572 identities).
-- **Result:** ~99.6% LFW accuracy (teacher weights are frozen and used only for distillation).
-
-### 2. Face Recognition Student Model (MobileFaceNet)
-- **Architecture:** MobileFaceNet (1.13M parameters).
-- **Distillation:** Mean Squared Error (MSE) feature alignment and Relational Knowledge Distillation (RKD) supervised by the IR-50 teacher.
-- **Result:** ~97.8% LFW accuracy at a fraction of the computational cost.
-
-### 3. Liveness Detection Classifier (MobileNetV2)
-- **Architecture:** MobileNetV2 with Focal Loss ($\gamma=2.0$).
-- **Dataset:** LCC-FASD + NUAA spoofing datasets augmented with simulated moiré patterns, screen glare, and print banding artifacts.
-- **Result:** 99.8% classification accuracy, ACER = 0.0017, AUC = 1.000.
-
-### 4. Quantization
-- **Format:** INT8 post-training quantization via TensorFlow Lite.
-- **Impact:** Decreases size by 4x (MobileFaceNet: 5.3 MB, Liveness: 3.5 MB) with less than 1% degradation in matching accuracy.
-
----
-
-## 📊 Performance Benchmarks
-
-| Metric | Project Requirement | Achieved Results |
-|:---|:---:|:---:|
-| **Face Recognition Accuracy** | > 95% | **97.8%** |
-| **Liveness ACER** | < 0.05 | **0.0017** |
-| **Liveness AUC** | > 0.95 | **1.000** |
-| **Face Recognition Footprint** | < 20 MB | **5.3 MB** |
-| **Liveness Model Footprint** | < 20 MB | **3.5 MB** |
-| **Total Inference Latency** | < 1000 ms | **< 200 ms** (Oppo CPH2293) |
+### Machine Learning and Training Code (Python)
+- `ml/download_datasets.py`: Utility to fetch CASIA-WebFace, LCC-FASD, and NUAA datasets.
+- `ml/prepare_datasets.py`: Preprocesses raw datasets by cropping and aligning faces.
+- `ml/training/face_recognition/model.py`: MobileFaceNet architecture definition.
+- `ml/training/face_recognition/teacher_model.py`: IResNet-50 teacher model architecture.
+- `ml/training/face_recognition/loss.py`: ArcFace loss implementation.
+- `ml/training/face_recognition/distill.py`: Relational knowledge distillation pipeline.
+- `ml/training/face_recognition/evaluate_lfw.py`: Evaluates student accuracy on the Labeled Faces in the Wild (LFW) dataset.
+- `ml/training/liveness_model/model_liveness.py`: MobileNetV2 anti-spoofing model architecture.
+- `ml/training/liveness_model/train_liveness.py`: Anti-spoofing classifier training loop.
+- `ml/optimization/export_tflite.py`: Performs post-training INT8 quantization and exports TFLite models.
 
 ---
 
-## 📁 Repository Structure
+## 3. Deep Learning Training Pipeline
 
-### 📱 React Native Core
-- [`src/App.tsx`](./src/App.tsx): Application root and screen navigation container.
-- [`src/native/ModelLoader.ts`](./src/native/ModelLoader.ts): Native module wrapper to load models into memory.
-- [`src/native/FaceRecognitionBridge.ts`](./src/native/FaceRecognitionBridge.ts): JS interface to native Face Recognition TFLite module.
-- [`src/native/LivenessDetectionBridge.ts`](./src/native/LivenessDetectionBridge.ts): JS interface to native Liveness Detection TFLite module.
-- [`src/screens/EnrollmentScreen.tsx`](./src/screens/EnrollmentScreen.tsx): UI to register and save user face embeddings.
-- [`src/screens/AuthenticationScreen.tsx`](./src/screens/AuthenticationScreen.tsx): UI to run liveness check and face verification.
-- [`src/screens/LivenessCheckScreen.tsx`](./src/screens/LivenessCheckScreen.tsx): Camera wrapper interface conducting the anti-spoofing step.
-- [`src/screens/SyncStatusScreen.tsx`](./src/screens/SyncStatusScreen.tsx): Offline queue viewer and sync manager panel.
+The machine learning architecture is designed to minimize latency and memory usage on mobile devices while preserving high classification accuracy.
 
-### 🧠 Machine Learning Codebase
-- [`ml/download_datasets.py`](./ml/download_datasets.py): Downloads LCC-FASD, NUAA, and CASIA-WebFace.
-- [`ml/prepare_datasets.py`](./ml/prepare_datasets.py): Align faces and prepare datasets for training.
-- [`ml/training/face_recognition/distill.py`](./ml/training/face_recognition/distill.py): Distillation script from IR-50 to MobileFaceNet.
-- [`ml/training/liveness_model/train_liveness.py`](./ml/training/liveness_model/train_liveness.py): MobileNetV2 anti-spoofing trainer.
-- [`ml/optimization/export_tflite.py`](./ml/optimization/export_tflite.py): INT8 Post-Training Quantization pipeline.
-- [`ml/requirements.txt`](./ml/requirements.txt): Python dependency configurations.
-
----
-
-## 🚀 Running the Machine Learning Pipeline
-
-1. **Environment Setup:**
-   ```bash
-   conda create -n faceauth python=3.10
-   conda activate faceauth
-   cd ml
-   pip install -r requirements.txt
-   ```
-
-2. **Download & Process Datasets:**
-   ```bash
-   python download_datasets.py
-   python prepare_datasets.py
-   ```
-
-3. **Train & Distill Models:**
-   ```bash
-   # Train ArcFace teacher model
-   python training/face_recognition/train_teacher.py --batch_size 16 --epochs 15
+### Face Recognition Pipeline
+1. **Stage 1 (Teacher Training):** We train an IResNet-50 teacher model using the ArcFace loss function on the CASIA-WebFace dataset. ArcFace applies an additive angular margin penalty ($m = 0.5$) to maximize geodesic distance between class centroids on the hypersphere.
    
-   # Distill teacher features to MobileFaceNet student
-   python training/face_recognition/distill.py --batch_size 32 --epochs 50
-   
-   # Train liveness classifier
-   python training/liveness_model/train_liveness.py --batch_size 64 --epochs 25
-   ```
+   $$\mathcal{L}_{\text{ArcFace}} = -\frac{1}{N}\sum_{i=1}^{N}\log\frac{e^{s(\cos(\theta_{y_i} + m))}}{e^{s(\cos(\theta_{y_i} + m))} + \sum_{j\neq y_i}e^{s\cos\theta_j}}$$
 
-4. **Quantize & Export to TFLite:**
-   ```bash
-   python optimization/export_tflite.py --model all
-   ```
+2. **Stage 2 (Student Distillation):** We distill the knowledge from the heavy teacher model into a lightweight MobileFaceNet student model (1.13 million parameters). We use a combination of feature map alignment (Mean Squared Error between embedding layers) and Relational Knowledge Distillation (RKD) loss to transfer relational structures of representations from the teacher.
+3. **Stage 3 (Quantization):** The distilled float32 model is converted to INT8 format using Post-Training Quantization (PTQ) with representative datasets. This reduces model size from 21.2 MB to 5.3 MB.
+
+### Liveness Detection Pipeline
+1. **Model Selection:** MobileNetV2 (width multiplier = 1.0) is utilized for on-device liveness classification.
+2. **Training Objective:** The model is trained to classify frames into "Real" or "Spoof" using Focal Loss ($\gamma = 2.0$) to mitigate the impact of class imbalance during dataset compilation.
+3. **Dataset Composition:** The training dataset combines NUAA and LCC-FASD datasets, supplemented with custom augmented data simulating print attacks (flat surface, paper texture noise), screen replay attacks (flicker artifacts, moiré patterns, screen edge glares), and 3D mask spoofs.
+4. **Quantization:** The resulting model is quantized to INT8, resulting in a 3.5 MB footprint.
 
 ---
 
-## 🛠️ Building the Mobile Application
+## 4. Local Database Schema and Synchronization
 
-### Model Placement
-Place the exported TFLite models in the assets directory:
-- **Android:** `android/app/src/main/assets/models/`
-  - `mobilefacenet_int8.tflite`
-  - `liveness_v2_int8.tflite`
+### SQLite Schema
+The local SQLite database initialized in `src/storage/database.ts` maintains two tables:
 
-### Compilation & Installation (Android)
-To run a clean build and install the debug APK onto your connected physical device:
+1. **`face_embeddings`**
+   - `userId` (TEXT, PRIMARY KEY): The unique identifier of the enrolled user.
+   - `userName` (TEXT): The name of the user.
+   - `embedding` (BLOB): The 512-dimension float vector serialized into binary.
+
+2. **`attendances`**
+   - `id` (TEXT, PRIMARY KEY): Unique transaction ID.
+   - `userId` (TEXT): Associated user ID.
+   - `userName` (TEXT): Associated user name.
+   - `timestamp` (INTEGER): Epoch time in milliseconds.
+   - `similarity` (REAL): Similarity score achieved during matching.
+   - `isSynced` (INTEGER): Sync flag (0 = Pending, 1 = Synced).
+
+### Sync and Purge Flow
+- **Connectivity Detection:** The application monitors network status using `@react-native-community/netinfo`.
+- **Sync Trigger:** When a connection is restored, the `useSyncManager` hook fetches all records where `isSynced = 0`.
+- **HTTP Payload:** The records are batched into a JSON payload and transmitted to the synchronization endpoint:
+  ```json
+  {
+    "records": [
+      {
+        "id": "uuid-v4-string",
+        "userId": "usr-9281",
+        "userName": "John Doe",
+        "timestamp": 1782285413000,
+        "similarity": 0.892
+      }
+    ]
+  }
+  ```
+- **Purge Step:** Upon receiving a `200 OK` confirmation response from the server, the application marks the local records as synced and immediately deletes them from the `attendances` table to safeguard user privacy.
+
+---
+
+## 5. Build and Troubleshooting Notes
+
+### Upgrading to React Native 0.85.3 (New Architecture)
+Integrating native C++ modules under React Native 0.85.3 requires resolving version-specific compiler blockers:
+
+1. **React Native C++ Code Patch:**
+   Modified `node_modules/react-native/ReactCommon/react/renderer/core/graphicsConversions.h` to replace C++20 `std::format` with `std::snprintf` formatting to resolve NDK r26 compilation errors.
+2. **Reanimated C++ Template Patch:**
+   Patched template methods in `TransformOperationInterpolator` to keep implementation declarations inline within the header file, bypassing NDK strict redeclaration compiler checks.
+3. **React Native Screens C++ Patch:**
+   Under React Native 0.85 Fabric, `ShadowViewMutation` does not contain `parentShadowView`. We modified `node_modules/react-native-screens/cpp/RNSScreenRemovalListener.cpp` to verify child removal directly:
+   ```cpp
+   if (mutation.type == ShadowViewMutation::Type::Remove &&
+       mutation.oldChildShadowView.componentName != nullptr &&
+       strcmp(mutation.oldChildShadowView.componentName, "RNSScreen") == 0) {
+     listenerFunction_(mutation.oldChildShadowView.tag);
+   }
+   ```
+4. **React Native Screens Kotlin Patch:**
+   Replaced the deprecated `ChoreographerCompat` reference in `ScreenContainer.kt` with standard `android.view.Choreographer` calls.
+
+### Build Cache and Packaging
+If you experience caching issues or OneDrive file locks during the package phase, clear the build caches before launching compilation:
 ```powershell
-# Open terminal from project root
+# Run from project root
 cd android
 .\gradlew clean
 .\gradlew installDebug
@@ -167,30 +167,16 @@ cd android
 
 ---
 
-## 📡 Running the Mock Sync Server
+## 6. How to Deploy the Mock Sync Server
 
-To test the offline queue synchronization locally, run the included mock sync server on your host machine:
+A lightweight Node.js synchronization server is included in the project root to facilitate local testing of the offline sync workflow.
 
 1. **Launch the Server:**
    ```bash
-   # Start the HTTP server on port 3000
    node server.js
    ```
-2. **Device Connection:**
-   Ensure the mobile device and host machine are on the same Wi-Fi network. Update the server IP address in the application config to your local network address (e.g. `http://172.23.37.231:3000/attendance/sync`).
-3. **Database Purge:**
-   When you press "Sync Logs" in the app, the local SQLite records are dispatched to the server. The server logs the records, returns a successful response, and the app purges those records from the local SQLite database.
-
----
-
-## 🔒 Security & Privacy Measures
-
-- **Zero Face Images Stored:** The system processes the camera frames in transient memory. Raw face images are never written to disk or sent over the network.
-- **Irreversible Mathematical Embeddings:** Only a 512-dimension floating-point vector (embedding) represents the user's face, which is stored securely on the device and cannot be reverse-engineered back to the original face image.
-- **Encrypted Attendance Logs:** SQLite logs contain only basic metadata (`userId`, `userName`, `timestamp`, `similarity`) and are deleted immediately upon a successful host sync.
-- **Transport Security:** Sync calls run over TLS/HTTPS with authorization token validation in production.
-
----
-
-## 📜 License
-Distributed under the MIT License. See [LICENSE](./LICENSE) for more information.
+   The server listens on `http://0.0.0.0:3000`.
+2. **Update App Configuration:**
+   Set the API endpoint inside `src/config/constants.ts` to point to the wireless LAN IP address of your host machine (e.g., `http://172.23.37.231:3000/attendance/sync`).
+3. **Monitor Output:**
+   When logs are synchronized, the server console will display details about the received transactions, including user ID, name, timestamp, and matching similarity score.
