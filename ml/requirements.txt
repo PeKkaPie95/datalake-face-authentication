@@ -1,0 +1,41 @@
+    # Datalake Face Auth — ML Pipeline
+    # Python 3.12 | CUDA 13.3 (uses cu124 wheels — backward compatible) | RTX 3060 12GB
+    #
+    # Install order matters — run setup_env.bat first, then:
+    #   pip install -r requirements.txt
+    #
+    # PyTorch with CUDA 12.4 wheels (latest stable; works perfectly with CUDA 13.3)
+    torch==2.5.1+cu124
+    torchvision==0.20.1+cu124
+    torchaudio==2.5.1+cu124
+    --extra-index-url https://download.pytorch.org/whl/cu124
+
+    # TensorFlow CPU-only for export/quantization step only
+    # TF does NOT support CUDA 13.x — we run it CPU-only just for TFLite conversion
+    # Training uses PyTorch (GPU). TF is only needed at the end for export.
+    tensorflow-cpu==2.16.1
+
+    # ONNX export pipeline
+    onnx==1.16.1
+    onnxruntime-gpu==1.18.0
+    onnxsim==0.6.4
+
+    # CoreML conversion (iOS export)
+    coremltools==7.2
+
+    # Computer vision + augmentation
+    opencv-python-headless==4.10.0.84
+    albucore==0.0.16
+    albumentations==1.4.10
+    Pillow==10.2.0
+
+    # Data / metrics / logging
+    numpy==1.26.4
+    scikit-learn==1.5.0
+    matplotlib==3.9.0
+    tqdm==4.66.4
+    tensorboard==2.16.2
+    PyYAML==6.0.1
+    pandas==2.2.2
+    requests==2.32.3
+    gdown==5.2.0

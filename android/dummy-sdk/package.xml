@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ns2:sdk-repository xmlns:ns2="http://schemas.android.com/sdk/android/repo/repository2/01" xmlns:ns3="http://schemas.android.com/sdk/android/repo/repository2/02" xmlns:ns4="http://schemas.android.com/sdk/android/repo/addon2/01">
+    <license id="android-sdk-license" type="text">Accepted</license>
+</ns2:sdk-repository>
